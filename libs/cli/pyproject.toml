@@ -79,6 +79,9 @@ dependencies = [
 
     # ACP
     "deepagents-acp>=0.0.4",
+
+    # Secure credential storage (OS keychain)
+    "keyring>=25.0.0",
 ]
 
 [project.optional-dependencies]

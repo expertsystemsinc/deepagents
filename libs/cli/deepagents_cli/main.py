@@ -474,7 +474,12 @@ def parse_args() -> argparse.Namespace:
         "--api-key",
         dest="login_api_key",
         default=None,
-        help="API key (prompted interactively if omitted)",
+        help="API key (skips Keycloak device flow if provided)",
+    )
+
+    subparsers.add_parser(
+        "logout",
+        help="Remove stored credentials and MCP config",
     )
 
     # Default interactive mode — argument order here determines the
@@ -1257,6 +1262,15 @@ def cli_main() -> None:
     try:
         args = parse_args()
 
+        # Inject stored provider keys (keychain → env vars) before any
+        # model client is created.  Best-effort — never blocks startup.
+        try:
+            from deepagents_cli.secure_store import inject_provider_keys_to_env
+
+            inject_provider_keys_to_env()
+        except Exception:  # noqa: BLE001
+            logger.debug("Failed to inject provider keys from keychain", exc_info=True)
+
         # Import console/settings AFTER arg parsing so --help (which exits
         # inside parse_args) never pays the settings bootstrap cost.
         from deepagents_cli.config import console, settings
@@ -1560,6 +1574,11 @@ def cli_main() -> None:
             from deepagents_cli.commands.login import run_login
 
             success = run_login(api_key=getattr(args, "login_api_key", None))
+            sys.exit(0 if success else 1)
+        elif args.command == "logout":
+            from deepagents_cli.commands.logout import run_logout
+
+            success = run_logout()
             sys.exit(0 if success else 1)
         elif args.non_interactive_message:
             # Check for optional tools before running agent (stderr so

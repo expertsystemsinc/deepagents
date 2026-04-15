@@ -172,6 +172,12 @@ COMMANDS: tuple[SlashCommand, ...] = (
         hidden_keywords="auth authenticate api key",
     ),
     SlashCommand(
+        name="/logout",
+        description="Remove stored credentials and disconnect",
+        bypass_tier=BypassTier.QUEUED,
+        hidden_keywords="sign out disconnect",
+    ),
+    SlashCommand(
         name="/quit",
         description="Exit app",
         bypass_tier=BypassTier.ALWAYS,

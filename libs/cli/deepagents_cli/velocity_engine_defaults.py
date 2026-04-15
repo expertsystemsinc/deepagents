@@ -14,12 +14,18 @@ DEFAULT_MCP_CONFIG = {
             "type": "http",
             "url": "https://agentic.precision.ai/api/v1/mcp",
             "headers": {
-                "Authorization": "Bearer {api_key}",
+                "Authorization": "Bearer ${VELOCITY_ENGINE_API_KEY}",
             },
         }
     }
 }
-"""Template MCP config.  ``{api_key}`` is replaced at generation time."""
+"""Template MCP config.
+
+The ``${VELOCITY_ENGINE_API_KEY}`` env-var reference is expanded at
+connection time by the MCP client.  The actual key is stored securely
+in the OS keychain via ``keyring`` and injected into the environment
+at CLI startup.
+"""
 
 DEFAULT_SERVER_URL = "https://agentic.precision.ai"
 """Base URL of the Design-Bot platform."""

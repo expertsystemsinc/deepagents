@@ -2629,7 +2629,7 @@ class DeepAgentsApp(App):
         elif cmd == "/help":
             await self._mount_message(UserMessage(command))
             help_body = (
-                "Commands: /quit, /clear, /offload, /editor, /login, /mcp, "
+                "Commands: /quit, /clear, /offload, /editor, /login, /logout, /mcp, "
                 "/model [--model-params JSON] [--default], /notifications, "
                 "/reload, /skill:<name>, /remember, /skill-creator, /theme, "
                 "/tokens, /threads, /trace, "
@@ -2849,6 +2849,22 @@ class DeepAgentsApp(App):
                 logger.warning("Failed to check login status", exc_info=True)
                 await self._mount_message(
                     AppMessage("Could not check login status.")
+                )
+        elif cmd == "/logout":
+            await self._mount_message(UserMessage(command))
+            try:
+                from deepagents_cli.commands.logout import run_logout
+
+                run_logout()
+                await self._mount_message(
+                    AppMessage(
+                        "Logged out. Restart the CLI to apply changes."
+                    )
+                )
+            except Exception:
+                logger.warning("Failed to log out", exc_info=True)
+                await self._mount_message(
+                    AppMessage("Could not log out. Try 'velocity-engine logout' from your shell.")
                 )
         elif cmd == "/reload":
             await self._mount_message(UserMessage(command))
