@@ -770,13 +770,46 @@ async def run_textual_cli_async(
 
     try:
         resolved_spec = model_name or _get_default_model_spec()
-    except ModelConfigError as e:
-        from rich.markup import escape
+    except ModelConfigError:
+        from deepagents_cli.config import console, get_banner
 
-        from deepagents_cli.config import console
+        # Show banner first, then guide user to login
+        console.print(get_banner())
+        console.print()
+        console.print("[bold yellow]No LLM credentials found.[/bold yellow]")
+        console.print()
+        console.print("To get started, log in to your Velocity Engine account:")
+        console.print("  [bold cyan]velocity-engine login[/bold cyan]")
+        console.print()
+        console.print("Or set an API key directly:")
+        console.print("  [dim]export ANTHROPIC_API_KEY=sk-...[/dim]")
+        console.print("  [dim]export OPENAI_API_KEY=sk-...[/dim]")
+        console.print()
 
-        console.print(f"[bold red]Error:[/bold red] {escape(str(e))}", highlight=False)
-        return AppResult(return_code=1, thread_id=None)
+        # Offer to run login interactively
+        try:
+            answer = input("Would you like to log in now? [Y/n] ").strip().lower()
+            if answer in ("", "y", "yes"):
+                from deepagents_cli.commands.login import run_login
+                success = run_login()
+                if success:
+                    # Retry model resolution after login
+                    from deepagents_cli.secure_store import inject_provider_keys_to_env
+                    inject_provider_keys_to_env()
+                    try:
+                        resolved_spec = model_name or _get_default_model_spec()
+                    except ModelConfigError:
+                        console.print("\n[bold red]Still no LLM credentials after login.[/bold red]")
+                        console.print("Your account may not have provider keys configured.")
+                        console.print("Set one manually: [dim]export ANTHROPIC_API_KEY=sk-...[/dim]")
+                        return AppResult(return_code=1, thread_id=None)
+                else:
+                    return AppResult(return_code=1, thread_id=None)
+            else:
+                return AppResult(return_code=0, thread_id=None)
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            return AppResult(return_code=0, thread_id=None)
 
     parsed = ModelSpec.try_parse(resolved_spec)
     if parsed:
