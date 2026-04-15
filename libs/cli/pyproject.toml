@@ -3,11 +3,15 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "deepagents-cli"
-version = "0.0.38"
-description = "Terminal interface for Deep Agents - interactive AI agent with file operations, shell access, and sub-agent capabilities."
+name = "velocity-engine-cli"
+version = "0.1.0"
+description = "Velocity Engine - AI-powered terminal coding agent by Precision AI"
 readme = "README.md"
 license = { text = "MIT" }
+authors = [
+    { name = "Precision AI" },
+    { name = "LangChain, Inc." },
+]
 requires-python = ">=3.11,<4.0"
 keywords = ["agents", "ai", "cli", "terminal", "llm", "langgraph", "langchain", "deep-agent"]
 classifiers = [
@@ -99,7 +103,7 @@ perplexity = ["langchain-perplexity>=1.0.0,<2.0.0"]
 vertexai = ["langchain-google-vertexai>=3.0.0,<4.0.0"]
 xai = ["langchain-xai>=1.0.0,<2.0.0"]
 all-providers = [
-    "deepagents-cli[anthropic,baseten,bedrock,cohere,deepseek,fireworks,google-genai,groq,huggingface,ibm,litellm,mistralai,nvidia,ollama,openai,openrouter,perplexity,vertexai,xai]",
+    "velocity-engine-cli[anthropic,baseten,bedrock,cohere,deepseek,fireworks,google-genai,groq,huggingface,ibm,litellm,mistralai,nvidia,ollama,openai,openrouter,perplexity,vertexai,xai]",
 ]
 
 # Sandbox providers
@@ -108,23 +112,19 @@ daytona = ["langchain-daytona>=0.0.4"]
 modal = ["langchain-modal>=0.0.2"]
 runloop = ["langchain-runloop>=0.0.3"]
 all-sandboxes = [
-    "deepagents-cli[agentcore,daytona,modal,runloop]",
+    "velocity-engine-cli[agentcore,daytona,modal,runloop]",
 ]
 
 
 [project.scripts]
-deepagents = "deepagents_cli:cli_main"
-deepagents-cli = "deepagents_cli:cli_main"
+velocity-engine = "deepagents_cli:cli_main"
 
 [project.urls]
-Homepage = "https://docs.langchain.com/oss/python/deepagents/overview"
-Documentation = "https://reference.langchain.com/python/deepagents/"
-Repository = "https://github.com/langchain-ai/deepagents"
-Issues = "https://github.com/langchain-ai/deepagents/issues"
-Changelog = "https://github.com/langchain-ai/deepagents/blob/main/libs/cli/CHANGELOG.md"
-Twitter = "https://x.com/LangChain"
-Slack = "https://www.langchain.com/join-community"
-Reddit = "https://www.reddit.com/r/LangChain/"
+Homepage = "https://precision.ai/velocity-engine"
+Documentation = "https://docs.precision.ai/velocity-engine/cli"
+Repository = "https://github.com/AIPrecisionAI/velocity-engine-cli"
+Issues = "https://github.com/AIPrecisionAI/velocity-engine-cli/issues"
+Changelog = "https://github.com/AIPrecisionAI/velocity-engine-cli/blob/velocity-engine/libs/cli/CHANGELOG.md"
 
 [dependency-groups]
 test = [

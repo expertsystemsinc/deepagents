@@ -1,17 +1,17 @@
-"""Version information and lightweight constants for `deepagents-cli`."""
+"""Version information and lightweight constants for `velocity-engine-cli`."""
 
-__version__ = "0.0.38"  # x-release-please-version
+__version__ = "0.1.0"
 
-DOCS_URL = "https://docs.langchain.com/oss/python/deepagents/cli"
-"""URL for `deepagents-cli` documentation."""
+DOCS_URL = "https://docs.precision.ai/velocity-engine/cli"
+"""URL for `velocity-engine-cli` documentation."""
 
-PYPI_URL = "https://pypi.org/pypi/deepagents-cli/json"
+PYPI_URL = "https://pypi.org/pypi/velocity-engine-cli/json"
 """PyPI JSON API endpoint for version checks."""
 
 CHANGELOG_URL = (
-    "https://github.com/langchain-ai/deepagents/blob/main/libs/cli/CHANGELOG.md"
+    "https://github.com/AIPrecisionAI/velocity-engine-cli/blob/velocity-engine/libs/cli/CHANGELOG.md"
 )
 """URL for the full changelog."""
 
-USER_AGENT = f"deepagents-cli/{__version__} update-check"
+USER_AGENT = f"velocity-engine-cli/{__version__} update-check"
 """User-Agent header sent with PyPI requests."""

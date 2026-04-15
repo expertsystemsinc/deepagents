@@ -70,11 +70,11 @@ def _find_dotenv_from_start_path(start_path: Path) -> Path | None:
     return None
 
 
-# Global user-level .env (~/.deepagents/.env); sentinel when Path.home() fails.
+# Global user-level .env (~/.velocity-engine/.env); sentinel when Path.home() fails.
 try:
-    _GLOBAL_DOTENV_PATH = Path.home() / ".deepagents" / ".env"
+    _GLOBAL_DOTENV_PATH = Path.home() / ".velocity-engine" / ".env"
 except RuntimeError:
-    _GLOBAL_DOTENV_PATH = Path("/nonexistent/.deepagents/.env")
+    _GLOBAL_DOTENV_PATH = Path("/nonexistent/.velocity-engine/.env")
 
 
 def _load_dotenv(*, start_path: Path | None = None) -> bool:
@@ -83,7 +83,7 @@ def _load_dotenv(*, start_path: Path | None = None) -> bool:
     Loads in order (first write wins, `override=False`):
 
     1. Project/CWD `.env` — project-specific values
-    2. `~/.deepagents/.env` — global user defaults
+    2. `~/.velocity-engine/.env` — global user defaults
 
     Both layers use `override=False` (the python-dotenv default) so that
     shell-exported variables always take precedence over dotenv files.
@@ -96,7 +96,7 @@ def _load_dotenv(*, start_path: Path | None = None) -> bool:
     !!! note
 
         To scope credentials to the CLI without colliding with
-        identically-named shell exports, use the `DEEPAGENTS_CLI_` env-var
+        identically-named shell exports, use the `VELOCITY_ENGINE_CLI_` env-var
         prefix (see `resolve_env_var` in `deepagents_cli.model_config`).
 
     Args:
@@ -129,7 +129,7 @@ def _load_dotenv(*, start_path: Path | None = None) -> bool:
             exc_info=True,
         )
 
-    # 2. Global (~/.deepagents/.env) — fills in any vars not already set by
+    # 2. Global (~/.velocity-engine/.env) — fills in any vars not already set by
     # the shell or the project dotenv.
     # try/except wraps both is_file() and load_dotenv() to cover the TOCTOU
     # window where the file can vanish between stat and open.
@@ -397,7 +397,7 @@ def _resolve_editable_info() -> tuple[bool, str | None]:
     path: str | None = None
 
     try:
-        dist = distribution("deepagents-cli")
+        dist = distribution("velocity-engine-cli")
         raw = dist.read_text("direct_url.json")
         if raw:
             data = json.loads(raw)
@@ -420,7 +420,7 @@ def _resolve_editable_info() -> tuple[bool, str | None]:
 
 
 def _is_editable_install() -> bool:
-    """Check if deepagents-cli is installed in editable mode.
+    """Check if velocity-engine-cli is installed in editable mode.
 
     Uses PEP 610 `direct_url.json` metadata to detect editable installs.
 
@@ -507,35 +507,33 @@ def newline_shortcut() -> str:
 
 
 _UNICODE_BANNER = f"""
-██████╗  ███████╗ ███████╗ ██████╗    ▄▓▓▄
-██╔══██╗ ██╔════╝ ██╔════╝ ██╔══██╗  ▓•███▙
-██║  ██║ █████╗   █████╗   ██████╔╝  ░▀▀████▙▖
-██║  ██║ ██╔══╝   ██╔══╝   ██╔═══╝      █▓████▙▖
-██████╔╝ ███████╗ ███████╗ ██║          ▝█▓█████▙
-╚═════╝  ╚══════╝ ╚══════╝ ╚═╝           ░▜█▓████▙
-                                          ░█▀█▛▀▀▜▙▄
-                                        ░▀░▀▒▛░░  ▝▀▘
+██╗   ██╗ ███████╗ ██╗      ██████╗   ██████╗ ██╗ ████████╗ ██╗   ██╗
+██║   ██║ ██╔════╝ ██║     ██╔═══██╗ ██╔════╝ ██║ ╚══██╔══╝ ╚██╗ ██╔╝
+██║   ██║ █████╗   ██║     ██║   ██║ ██║      ██║    ██║      ╚████╔╝
+╚██╗ ██╔╝ ██╔══╝   ██║     ██║   ██║ ██║      ██║    ██║       ╚██╔╝
+ ╚████╔╝  ███████╗ ███████╗╚██████╔╝ ╚██████╗ ██║    ██║        ██║
+  ╚═══╝   ╚══════╝ ╚══════╝ ╚═════╝   ╚═════╝ ╚═╝    ╚═╝        ╚═╝
 
- █████╗   ██████╗  ███████╗ ███╗   ██╗ ████████╗ ███████╗
-██╔══██╗ ██╔════╝  ██╔════╝ ████╗  ██║ ╚══██╔══╝ ██╔════╝
-███████║ ██║  ███╗ █████╗   ██╔██╗ ██║    ██║    ███████╗
-██╔══██║ ██║   ██║ ██╔══╝   ██║╚██╗██║    ██║    ╚════██║
-██║  ██║ ╚██████╔╝ ███████╗ ██║ ╚████║    ██║    ███████║
-╚═╝  ╚═╝  ╚═════╝  ╚══════╝ ╚═╝  ╚═══╝    ╚═╝    ╚══════╝
+███████╗ ███╗   ██╗  ██████╗  ██╗ ███╗   ██╗ ███████╗
+██╔════╝ ████╗  ██║ ██╔════╝  ██║ ████╗  ██║ ██╔════╝
+█████╗   ██╔██╗ ██║ ██║  ███╗ ██║ ██╔██╗ ██║ █████╗
+██╔══╝   ██║╚██╗██║ ██║   ██║ ██║ ██║╚██╗██║ ██╔══╝
+███████╗ ██║ ╚████║ ╚██████╔╝ ██║ ██║ ╚████║ ███████╗
+╚══════╝ ╚═╝  ╚═══╝  ╚═════╝  ╚═╝ ╚═╝  ╚═══╝ ╚══════╝
                                                   v{__version__}
 """
 _ASCII_BANNER = f"""
- ____  ____  ____  ____
-|  _ \\| ___|| ___||  _ \\
-| | | | |_  | |_  | |_) |
-| |_| |  _| |  _| |  __/
-|____/|____||____||_|
+__     _______ _     ___   ____ ___ _______   __
+\\ \\   / / ____| |   / _ \\ / ___|_ _|_   _\\ \\ / /
+ \\ \\ / /|  _| | |  | | | | |    | |  | |  \\ V /
+  \\ V / | |___| |__| |_| | |___ | |  | |   | |
+   \\_/  |_____|_____\\___/ \\____|___| |_|   |_|
 
-    _    ____  ____  _   _  _____  ____
-   / \\  / ___|| ___|| \\ | ||_   _|/ ___|
-  / _ \\| |  _ | |_  |  \\| |  | |  \\___ \\
- / ___ \\ |_| ||  _| | |\\  |  | |   ___) |
-/_/   \\_\\____||____||_| \\_|  |_|  |____/
+ _____ _   _  ____ ___ _   _ _____
+| ____| \\ | |/ ___|_ _| \\ | | ____|
+|  _| |  \\| | |  _ | ||  \\| |  _|
+| |___| |\\  | |_| || || |\\  | |___
+|_____|_| \\_|\\____|___|_| \\_|_____|
                                   v{__version__}
 """
 
@@ -659,13 +657,13 @@ def build_stream_config(
         cwd = ""
 
     # Include SDK version alongside CLI version — see docstring for why.
-    versions: dict[str, str] = {"deepagents-cli": __version__}
+    versions: dict[str, str] = {"velocity-engine-cli": __version__}
     with contextlib.suppress(importlib_metadata.PackageNotFoundError):
         versions["deepagents"] = importlib_metadata.version("deepagents")
 
     metadata: dict[str, Any] = {
         "versions": versions,
-        "ls_integration": "deepagents-cli",
+        "ls_integration": "velocity-engine-cli",
     }
     from deepagents_cli._env_vars import USER_ID
 
@@ -767,7 +765,7 @@ def parse_shell_allow_list(allow_list_str: str | None) -> list[str] | None:
 
 
 def _read_config_toml_skills_dirs() -> list[str] | None:
-    """Read `[skills].extra_allowed_dirs` from `~/.deepagents/config.toml`.
+    """Read `[skills].extra_allowed_dirs` from `~/.velocity-engine/config.toml`.
 
     Returns:
         List of path strings, or `None` if the key is absent or the file
@@ -845,7 +843,7 @@ def _parse_extra_skills_dirs(
 
 @dataclass
 class Settings:
-    """Global settings and environment detection for deepagents-cli.
+    """Global settings and environment detection for velocity-engine-cli.
 
     This class is initialized once at startup and provides access to:
     - Available models and API keys
@@ -905,8 +903,8 @@ class Settings:
     locations without being rejected by the containment check
     in `load_skill_content`.
 
-    Set via `DEEPAGENTS_CLI_EXTRA_SKILLS_DIRS` env var (colon-separated) or
-    `[skills].extra_allowed_dirs` in `~/.deepagents/config.toml`.
+    Set via `VELOCITY_ENGINE_CLI_EXTRA_SKILLS_DIRS` env var (colon-separated) or
+    `[skills].extra_allowed_dirs` in `~/.velocity-engine/config.toml`.
     """
 
     @classmethod
@@ -1148,12 +1146,12 @@ class Settings:
 
     @property
     def user_deepagents_dir(self) -> Path:
-        """Get the base user-level .deepagents directory.
+        """Get the base user-level .velocity-engine directory.
 
         Returns:
-            Path to ~/.deepagents
+            Path to ~/.velocity-engine
         """
-        return Path.home() / ".deepagents"
+        return Path.home() / ".velocity-engine"
 
     @staticmethod
     def get_user_agent_md_path(agent_name: str) -> Path:
@@ -1165,17 +1163,17 @@ class Settings:
             agent_name: Name of the agent
 
         Returns:
-            Path to ~/.deepagents/{agent_name}/AGENTS.md
+            Path to ~/.velocity-engine/{agent_name}/AGENTS.md
         """
-        return Path.home() / ".deepagents" / agent_name / "AGENTS.md"
+        return Path.home() / ".velocity-engine" / agent_name / "AGENTS.md"
 
     def get_project_agent_md_path(self) -> list[Path]:
         """Get project-level AGENTS.md paths.
 
-        Checks both `{project_root}/.deepagents/AGENTS.md` and
+        Checks both `{project_root}/.velocity-engine/AGENTS.md` and
         `{project_root}/AGENTS.md`, returning all that exist. If both are
         present, both are loaded and their instructions are combined, with
-        `.deepagents/AGENTS.md` first.
+        `.velocity-engine/AGENTS.md` first.
 
         Returns:
             Existing AGENTS.md paths.
@@ -1209,7 +1207,7 @@ class Settings:
             agent_name: Name of the agent
 
         Returns:
-            Path to ~/.deepagents/{agent_name}
+            Path to ~/.velocity-engine/{agent_name}
 
         Raises:
             ValueError: If the agent name contains invalid characters.
@@ -1220,7 +1218,7 @@ class Settings:
                 "contain letters, numbers, hyphens, underscores, and spaces."
             )
             raise ValueError(msg)
-        return Path.home() / ".deepagents" / agent_name
+        return Path.home() / ".velocity-engine" / agent_name
 
     def ensure_agent_dir(self, agent_name: str) -> Path:
         """Ensure the global agent directory exists and return its path.
@@ -1229,7 +1227,7 @@ class Settings:
             agent_name: Name of the agent
 
         Returns:
-            Path to ~/.deepagents/{agent_name}
+            Path to ~/.velocity-engine/{agent_name}
 
         Raises:
             ValueError: If the agent name contains invalid characters.
@@ -1251,7 +1249,7 @@ class Settings:
             agent_name: Name of the agent
 
         Returns:
-            Path to ~/.deepagents/{agent_name}/skills/
+            Path to ~/.velocity-engine/{agent_name}/skills/
         """
         return self.get_agent_dir(agent_name) / "skills"
 
@@ -1262,7 +1260,7 @@ class Settings:
             agent_name: Name of the agent
 
         Returns:
-            Path to ~/.deepagents/{agent_name}/skills/
+            Path to ~/.velocity-engine/{agent_name}/skills/
         """
         skills_dir = self.get_user_skills_dir(agent_name)
         skills_dir.mkdir(parents=True, exist_ok=True)
@@ -1272,17 +1270,17 @@ class Settings:
         """Get project-level skills directory path.
 
         Returns:
-            Path to {project_root}/.deepagents/skills/, or None if not in a project
+            Path to {project_root}/.velocity-engine/skills/, or None if not in a project
         """
         if not self.project_root:
             return None
-        return self.project_root / ".deepagents" / "skills"
+        return self.project_root / ".velocity-engine" / "skills"
 
     def ensure_project_skills_dir(self) -> Path | None:
         """Ensure project-level skills directory exists and return its path.
 
         Returns:
-            Path to {project_root}/.deepagents/skills/, or None if not in a project
+            Path to {project_root}/.velocity-engine/skills/, or None if not in a project
         """
         if not self.project_root:
             return None
@@ -1299,7 +1297,7 @@ class Settings:
             agent_name: Name of the CLI agent (e.g., "deepagents")
 
         Returns:
-            Path to ~/.deepagents/{agent_name}/agents/
+            Path to ~/.velocity-engine/{agent_name}/agents/
         """
         return self.get_agent_dir(agent_name) / "agents"
 
@@ -1307,11 +1305,11 @@ class Settings:
         """Get project-level agents directory path for custom subagent definitions.
 
         Returns:
-            Path to {project_root}/.deepagents/agents/, or None if not in a project
+            Path to {project_root}/.velocity-engine/agents/, or None if not in a project
         """
         if not self.project_root:
             return None
-        return self.project_root / ".deepagents" / "agents"
+        return self.project_root / ".velocity-engine" / "agents"
 
     @property
     def user_agents_dir(self) -> Path:
@@ -1381,8 +1379,8 @@ class Settings:
     def get_extra_skills_dirs(self) -> list[Path]:
         """Get user-configured extra skill directories.
 
-        Set via `DEEPAGENTS_CLI_EXTRA_SKILLS_DIRS` (colon-separated paths) or
-        `[skills].extra_allowed_dirs` in `~/.deepagents/config.toml`.
+        Set via `VELOCITY_ENGINE_CLI_EXTRA_SKILLS_DIRS` (colon-separated paths) or
+        `[skills].extra_allowed_dirs` in `~/.velocity-engine/config.toml`.
 
         Returns:
             List of extra skill directory paths, or empty list if not configured.
@@ -1610,9 +1608,9 @@ def get_langsmith_project_name() -> str | None:
     Checks for the required API key and tracing environment variables.
     When both are present, resolves the project name with priority:
     `settings.deepagents_langchain_project` (from
-    `DEEPAGENTS_CLI_LANGSMITH_PROJECT`), then `LANGSMITH_PROJECT` from the
+    `VELOCITY_ENGINE_CLI_LANGSMITH_PROJECT`), then `LANGSMITH_PROJECT` from the
     environment (note: this may already have been overridden at bootstrap time
-    to match `DEEPAGENTS_CLI_LANGSMITH_PROJECT`), then `'deepagents-cli'`.
+    to match `VELOCITY_ENGINE_CLI_LANGSMITH_PROJECT`), then `'velocity-engine-cli'`.
 
     Returns:
         Project name string when LangSmith tracing is active, None otherwise.
@@ -1631,7 +1629,7 @@ def get_langsmith_project_name() -> str | None:
     return (
         _get_settings().deepagents_langchain_project
         or os.environ.get("LANGSMITH_PROJECT")
-        or "deepagents-cli"
+        or "velocity-engine-cli"
     )
 
 
@@ -1743,7 +1741,7 @@ def build_langsmith_thread_url(thread_id: str) -> str | None:
     if not project_url:
         return None
 
-    return f"{project_url.rstrip('/')}/t/{thread_id}?utm_source=deepagents-cli"
+    return f"{project_url.rstrip('/')}/t/{thread_id}?utm_source=velocity-engine-cli"
 
 
 def reset_langsmith_url_cache() -> None:
@@ -1851,13 +1849,13 @@ def _get_default_model_spec() -> str:
     raise ModelConfigError(msg)
 
 
-_OPENROUTER_APP_URL = "https://pypi.org/project/deepagents-cli/"
+_OPENROUTER_APP_URL = "https://pypi.org/project/velocity-engine-cli/"
 """Default `app_url` (maps to `HTTP-Referer`) for OpenRouter attribution.
 
 See https://openrouter.ai/docs/app-attribution for details.
 """
 
-_OPENROUTER_APP_TITLE = "Deep Agents CLI"
+_OPENROUTER_APP_TITLE = "Velocity Engine CLI"
 """Default `app_title` (maps to `X-Title`) for OpenRouter attribution."""
 
 _OPENROUTER_APP_CATEGORIES: list[str] = ["cli-agent"]
@@ -1874,7 +1872,7 @@ def _apply_openrouter_defaults(kwargs: dict[str, Any]) -> None:
     (see https://openrouter.ai/docs/app-attribution).
 
     Users can override either value provider-wide or per-model in
-    `~/.deepagents/config.toml`:
+    `~/.velocity-engine/config.toml`:
 
     ```toml
     # Provider-wide

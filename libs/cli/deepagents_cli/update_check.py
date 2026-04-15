@@ -1,4 +1,4 @@
-"""Update lifecycle for `deepagents-cli`.
+"""Update lifecycle for `velocity-engine-cli`.
 
 Handles version checking against PyPI (with caching), install-method detection,
 auto-upgrade execution, config-driven opt-in/out, and "what's new" tracking.
@@ -38,9 +38,9 @@ CACHE_TTL = 86_400  # 24 hours
 InstallMethod = Literal["uv", "pip", "brew", "unknown"]
 
 _UPGRADE_COMMANDS: dict[InstallMethod, str] = {
-    "uv": "uv tool upgrade deepagents-cli",
-    "brew": "brew upgrade deepagents-cli",
-    "pip": "pip install --upgrade deepagents-cli",
+    "uv": "uv tool upgrade velocity-engine-cli",
+    "brew": "brew upgrade velocity-engine-cli",
+    "pip": "pip install --upgrade velocity-engine-cli",
 }
 """Upgrade commands keyed by install method.
 
@@ -105,7 +105,7 @@ def get_latest_version(
     bypass_cache: bool = False,
     include_prereleases: bool = False,
 ) -> str | None:
-    """Fetch the latest deepagents-cli version from PyPI, with caching.
+    """Fetch the latest velocity-engine-cli version from PyPI, with caching.
 
     Results are cached to `CACHE_FILE` to avoid repeated network calls.
     The cache stores both the latest stable and pre-release versions so a
@@ -175,7 +175,7 @@ def get_latest_version(
 
 
 def is_update_available(*, bypass_cache: bool = False) -> tuple[bool, str | None]:
-    """Check whether a newer version of deepagents-cli is available.
+    """Check whether a newer version of velocity-engine-cli is available.
 
     When the installed version is a pre-release (e.g. `0.0.35a1`),
     pre-release versions on PyPI are included in the comparison so alpha
@@ -225,7 +225,7 @@ def is_update_available(*, bypass_cache: bool = False) -> tuple[bool, str | None
 
 
 def detect_install_method() -> InstallMethod:
-    """Detect how `deepagents-cli` was installed.
+    """Detect how `velocity-engine-cli` was installed.
 
     Checks `sys.prefix` against known paths for uv and Homebrew.
 
@@ -252,7 +252,7 @@ def detect_install_method() -> InstallMethod:
 
 
 def upgrade_command(method: InstallMethod | None = None) -> str:
-    """Return the shell command to upgrade `deepagents-cli`.
+    """Return the shell command to upgrade `velocity-engine-cli`.
 
     Falls back to the pip command for unrecognized install methods.
 
@@ -267,7 +267,7 @@ def upgrade_command(method: InstallMethod | None = None) -> str:
 
 
 async def perform_upgrade() -> tuple[bool, str]:
-    """Attempt to upgrade `deepagents-cli` using the detected install method.
+    """Attempt to upgrade `velocity-engine-cli` using the detected install method.
 
     Only tries the detected method — does not fall back to other package
     managers to avoid cross-environment contamination.
@@ -326,7 +326,7 @@ async def perform_upgrade() -> tuple[bool, str]:
 def is_update_check_enabled() -> bool:
     """Return whether update checks are enabled.
 
-    Checks `DEEPAGENTS_CLI_NO_UPDATE_CHECK` env var and the `[update].check` key
+    Checks `VELOCITY_ENGINE_CLI_NO_UPDATE_CHECK` env var and the `[update].check` key
     in `config.toml`.
 
     Defaults to enabled.
@@ -341,7 +341,7 @@ def is_update_check_enabled() -> bool:
 def is_auto_update_enabled() -> bool:
     """Return whether auto-update is enabled.
 
-    Opt-in via `DEEPAGENTS_CLI_AUTO_UPDATE=1` env var or
+    Opt-in via `VELOCITY_ENGINE_CLI_AUTO_UPDATE=1` env var or
     `[update].auto_update = true` in `config.toml`.
 
     Defaults to `False`.

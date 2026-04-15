@@ -1,4 +1,4 @@
-"""Textual UI application for deepagents-cli."""
+"""Textual UI application for velocity-engine-cli."""
 
 from __future__ import annotations
 
@@ -181,7 +181,7 @@ def _load_theme_preference() -> str:
 
 
 def save_theme_preference(name: str) -> bool:
-    """Persist theme preference to `~/.deepagents/config.toml`.
+    """Persist theme preference to `~/.velocity-engine/config.toml`.
 
     Args:
         name: Textual theme name to save.
@@ -416,15 +416,15 @@ class TextualSessionState:
 _COMMAND_URLS: dict[str, str] = {
     "/changelog": CHANGELOG_URL,
     "/docs": DOCS_URL,
-    "/feedback": "https://github.com/langchain-ai/deepagents/issues/new/choose",
+    "/feedback": "https://github.com/AIPrecisionAI/velocity-engine-cli/issues/new/choose",
 }
 """Slash-command to URL mapping for commands that just open a browser."""
 
 
 class DeepAgentsApp(App):
-    """Main Textual application for deepagents-cli."""
+    """Main Textual application for velocity-engine-cli."""
 
-    TITLE = "Deep Agents"
+    TITLE = "Velocity Engine"
     """Textual application title."""
 
     CSS_PATH = "app.tcss"
@@ -526,7 +526,7 @@ class DeepAgentsApp(App):
         model_kwargs: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
-        """Initialize the Deep Agents application.
+        """Initialize the Velocity Engine application.
 
         Args:
             agent: Pre-configured LangGraph agent, or `None` when server
@@ -2660,13 +2660,13 @@ class DeepAgentsApp(App):
                     __version__ as cli_version,
                 )
 
-                cli_line = f"deepagents-cli version: {cli_version}"
+                cli_line = f"velocity-engine-cli version: {cli_version}"
             except ImportError:
                 logger.debug("deepagents_cli._version module not found")
-                cli_line = "deepagents-cli version: unknown"
+                cli_line = "velocity-engine-cli version: unknown"
             except Exception:
                 logger.warning("Unexpected error looking up CLI version", exc_info=True)
-                cli_line = "deepagents-cli version: unknown"
+                cli_line = "velocity-engine-cli version: unknown"
             try:
                 from importlib.metadata import (
                     PackageNotFoundError,
@@ -4836,7 +4836,7 @@ class DeepAgentsApp(App):
                     if env_var
                     else (
                         f"provider '{provider}' is not recognized. "
-                        "Add it to ~/.deepagents/config.toml with an "
+                        "Add it to ~/.velocity-engine/config.toml with an "
                         "api_key_env field"
                     )
                 )
@@ -4893,7 +4893,7 @@ class DeepAgentsApp(App):
                 await self._mount_message(
                     ErrorMessage(
                         "Model switched for this session, but could not save "
-                        "preference. Check permissions for ~/.deepagents/"
+                        "preference. Check permissions for ~/.velocity-engine/"
                     )
                 )
             else:
@@ -4931,7 +4931,7 @@ class DeepAgentsApp(App):
         else:
             await self._mount_message(
                 ErrorMessage(
-                    "Could not save default model. Check permissions for ~/.deepagents/"
+                    "Could not save default model. Check permissions for ~/.velocity-engine/"
                 )
             )
 
@@ -4954,7 +4954,7 @@ class DeepAgentsApp(App):
             await self._mount_message(
                 ErrorMessage(
                     "Could not clear default model. "
-                    "Check permissions for ~/.deepagents/"
+                    "Check permissions for ~/.velocity-engine/"
                 )
             )
 
