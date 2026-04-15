@@ -466,6 +466,17 @@ def parse_args() -> argparse.Namespace:
     )
     add_json_output_arg(update_parser)
 
+    login_parser = subparsers.add_parser(
+        "login",
+        help="Authenticate with the Velocity Engine platform",
+    )
+    login_parser.add_argument(
+        "--api-key",
+        dest="login_api_key",
+        default=None,
+        help="API key (prompted interactively if omitted)",
+    )
+
     # Default interactive mode — argument order here determines the
     # usage line printed by argparse; keep in sync with ui.show_help().
     parser.add_argument(
@@ -1545,6 +1556,11 @@ def cli_main() -> None:
             else:
                 # No subcommand provided, show threads help screen
                 show_threads_help()
+        elif args.command == "login":
+            from deepagents_cli.commands.login import run_login
+
+            success = run_login(api_key=getattr(args, "login_api_key", None))
+            sys.exit(0 if success else 1)
         elif args.non_interactive_message:
             # Check for optional tools before running agent (stderr so
             # --quiet piped output stays clean)

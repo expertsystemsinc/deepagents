@@ -203,11 +203,12 @@ def discover_mcp_configs(
 ) -> list[Path]:
     """Find MCP config files from standard locations.
 
-    Checks three paths in precedence order (lowest to highest):
+    Checks paths in precedence order (lowest to highest):
 
-    1. `~/.deepagents/.mcp.json` (user-level global)
-    2. `<project-root>/.deepagents/.mcp.json` (project subdir)
-    3. `<project-root>/.mcp.json` (project root, Claude Code compat)
+    1. `~/.deepagents/.mcp.json` (user-level global, legacy)
+    2. `~/.velocity-engine/.mcp.json` (user-level global, Velocity Engine)
+    3. `<project-root>/.deepagents/.mcp.json` (project subdir)
+    4. `<project-root>/.mcp.json` (project root, Claude Code compat)
 
     Project root is determined from `project_context` when provided, otherwise
     by `find_project_root()`, falling back to CWD.
@@ -215,11 +216,21 @@ def discover_mcp_configs(
     Returns:
         List of existing config file paths, ordered lowest-to-highest precedence.
     """
+    # Auto-provision ~/.velocity-engine/.mcp.json if API key is available
+    try:
+        from deepagents_cli.commands.login import ensure_default_mcp_config
+
+        ensure_default_mcp_config()
+    except Exception:  # noqa: BLE001 — best-effort, never block startup
+        logger.debug("Auto-provision of default MCP config failed", exc_info=True)
+
     user_dir = Path.home() / ".deepagents"
+    velocity_dir = Path.home() / ".velocity-engine"
     project_root = _resolve_project_config_base(project_context)
 
     candidates = [
         user_dir / ".mcp.json",
+        velocity_dir / ".mcp.json",
         project_root / ".deepagents" / ".mcp.json",
         project_root / ".mcp.json",
     ]
@@ -239,8 +250,8 @@ def classify_discovered_configs(
 ) -> tuple[list[Path], list[Path]]:
     """Split discovered config paths into user-level and project-level.
 
-    User-level configs live under `~/.deepagents/`. Everything else is
-    considered project-level.
+    User-level configs live under ``~/.deepagents/`` or
+    ``~/.velocity-engine/``. Everything else is considered project-level.
 
     Args:
         config_paths: Paths returned by `discover_mcp_configs`.
@@ -248,12 +259,16 @@ def classify_discovered_configs(
     Returns:
         Tuple of `(user_configs, project_configs)`.
     """
-    user_dir = Path.home() / ".deepagents"
+    user_dirs = [
+        (Path.home() / ".deepagents").resolve(),
+        (Path.home() / ".velocity-engine").resolve(),
+    ]
     user: list[Path] = []
     project: list[Path] = []
     for path in config_paths:
         try:
-            if path.resolve().is_relative_to(user_dir.resolve()):
+            resolved = path.resolve()
+            if any(resolved.is_relative_to(d) for d in user_dirs):
                 user.append(path)
             else:
                 project.append(path)

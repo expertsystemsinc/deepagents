@@ -166,6 +166,12 @@ COMMANDS: tuple[SlashCommand, ...] = (
         bypass_tier=BypassTier.QUEUED,
     ),
     SlashCommand(
+        name="/login",
+        description="Authenticate with Velocity Engine API key",
+        bypass_tier=BypassTier.QUEUED,
+        hidden_keywords="auth authenticate api key",
+    ),
+    SlashCommand(
         name="/quit",
         description="Exit app",
         bypass_tier=BypassTier.ALWAYS,

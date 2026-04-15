@@ -2629,7 +2629,7 @@ class DeepAgentsApp(App):
         elif cmd == "/help":
             await self._mount_message(UserMessage(command))
             help_body = (
-                "Commands: /quit, /clear, /offload, /editor, /mcp, "
+                "Commands: /quit, /clear, /offload, /editor, /login, /mcp, "
                 "/model [--model-params JSON] [--default], /notifications, "
                 "/reload, /skill:<name>, /remember, /skill-creator, /theme, "
                 "/tokens, /threads, /trace, "
@@ -2825,6 +2825,31 @@ class DeepAgentsApp(App):
                 await self._switch_model(model_arg, extra_kwargs=extra_kwargs)
             else:
                 await self._show_model_selector(extra_kwargs=extra_kwargs)
+        elif cmd == "/login":
+            await self._mount_message(UserMessage(command))
+            try:
+                from deepagents_cli.commands.login import load_api_key
+
+                existing_key = load_api_key()
+                if existing_key:
+                    await self._mount_message(
+                        AppMessage(
+                            "Already logged in. To re-authenticate, "
+                            "run 'velocity-engine login' from your shell."
+                        )
+                    )
+                else:
+                    await self._mount_message(
+                        AppMessage(
+                            "To log in, run 'velocity-engine login' from "
+                            "your shell (API key input requires a terminal)."
+                        )
+                    )
+            except Exception:
+                logger.warning("Failed to check login status", exc_info=True)
+                await self._mount_message(
+                    AppMessage("Could not check login status.")
+                )
         elif cmd == "/reload":
             await self._mount_message(UserMessage(command))
             try:
