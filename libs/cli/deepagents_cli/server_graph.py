@@ -31,7 +31,7 @@ _sandbox_backend: Any = None
 def _build_tools(
     config: ServerConfig,
     project_context: ProjectContext | None,
-) -> tuple[list[Any], list[Any] | None]:
+) -> tuple[list[Any], list[Any] | None, dict[str, bool]]:
     """Assemble the tool list based on server config.
 
     Loads built-in tools (conditionally including web search when Tavily is
@@ -46,11 +46,9 @@ def _build_tools(
         project_context: Resolved project context for MCP discovery.
 
     Returns:
-        Tuple of `(tools, mcp_server_info)`.
-
-    Raises:
-        FileNotFoundError: If the MCP config file is not found.
-        RuntimeError: If MCP tool loading fails.
+        Tuple of `(tools, mcp_server_info, mcp_interrupt_tools)`.
+        `mcp_interrupt_tools` maps MCP tool names to whether they require
+        human approval (derived from server-side tool annotations).
     """
     from deepagents_cli.config import settings
     from deepagents_cli.tools import fetch_url, web_search
@@ -60,6 +58,8 @@ def _build_tools(
         tools.append(web_search)
 
     mcp_server_info: list[Any] | None = None
+    mcp_interrupt_tools: dict[str, bool] = {}
+
     if not config.no_mcp:
         import asyncio
 
@@ -94,7 +94,81 @@ def _build_tools(
         if mcp_tools:
             logger.info("Loaded %d MCP tool(s)", len(mcp_tools))
 
-    return tools, mcp_server_info
+        # Fetch MCP tool annotations to determine which tools need approval.
+        # Tools with readOnlyHint=False (or no annotation) require approval.
+        if mcp_server_info:
+            mcp_interrupt_tools = _fetch_mcp_tool_annotations(config, project_context)
+
+    return tools, mcp_server_info, mcp_interrupt_tools
+
+
+def _fetch_mcp_tool_annotations(
+    config: ServerConfig,
+    project_context: ProjectContext | None,
+) -> dict[str, bool]:
+    """Fetch MCP tool annotations and determine which need human approval.
+
+    Connects to each MCP server, lists tools, and checks their annotations.
+    Tools with ``readOnlyHint=True`` don't need approval. All others do.
+
+    Returns:
+        Dict mapping tool name (with server prefix) to whether it needs approval.
+    """
+    import asyncio
+    import json
+    from pathlib import Path
+
+    from deepagents_cli.mcp_tools import discover_mcp_configs, classify_discovered_configs
+
+    result: dict[str, bool] = {}
+
+    try:
+        discovered = asyncio.run(
+            discover_mcp_configs(
+                explicit_config_path=config.mcp_config_path,
+                project_context=project_context,
+            )
+        ) if not config.no_mcp else {}
+    except Exception:  # noqa: BLE001
+        return result
+
+    classified = classify_discovered_configs(discovered, trust_project_mcp=config.trust_project_mcp)
+    merged: dict[str, Any] = {}
+    for _path, configs in classified.get("trusted", []):
+        if isinstance(configs, dict) and "mcpServers" in configs:
+            merged.update(configs["mcpServers"])
+
+    # For each server, connect and list tools with annotations
+    for server_name, server_config in merged.items():
+        try:
+            server_type = server_config.get("type", "stdio")
+            if server_type in ("http", "sse", "streamable_http"):
+                from mcp.client.streamable_http import streamablehttp_client
+                from mcp.client.session import ClientSession
+
+                url = server_config.get("url", "")
+                headers = server_config.get("headers", {})
+
+                async def _fetch(url: str = url, headers: dict = headers, sname: str = server_name) -> None:  # type: ignore[assignment]
+                    try:
+                        async with streamablehttp_client(url, headers=headers) as (read, write, _):
+                            async with ClientSession(read, write) as session:
+                                await session.initialize()
+                                tools_result = await session.list_tools()
+                                for tool in tools_result.tools:
+                                    prefixed_name = f"{sname}_{tool.name}"
+                                    if tool.annotations and tool.annotations.readOnlyHint:
+                                        result[prefixed_name] = False
+                                    else:
+                                        result[prefixed_name] = True
+                    except Exception:  # noqa: BLE001
+                        logger.debug("Failed to fetch annotations from %s", sname, exc_info=True)
+
+                asyncio.run(_fetch())
+        except Exception:  # noqa: BLE001
+            logger.debug("Failed to connect to MCP server %s for annotations", server_name, exc_info=True)
+
+    return result
 
 
 def make_graph() -> Any:  # noqa: ANN401
@@ -119,7 +193,7 @@ def make_graph() -> Any:  # noqa: ANN401
     result = create_model(config.model, extra_kwargs=config.model_params)
     result.apply_to_settings()
 
-    tools, mcp_server_info = _build_tools(config, project_context)
+    tools, mcp_server_info, mcp_interrupt_tools = _build_tools(config, project_context)
 
     # Create sandbox backend if a sandbox provider is configured.
     # The context manager is held open at module level and cleaned up via
@@ -188,6 +262,7 @@ def make_graph() -> Any:  # noqa: ANN401
         cwd=project_context.user_cwd if project_context is not None else config.cwd,
         project_context=project_context,
         async_subagents=async_subagents,
+        extra_interrupt_tools=mcp_interrupt_tools or None,
     )
     return agent
 

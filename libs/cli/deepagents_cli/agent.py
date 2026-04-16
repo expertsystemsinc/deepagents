@@ -870,6 +870,7 @@ def create_cli_agent(
     cwd: str | Path | None = None,
     project_context: ProjectContext | None = None,
     async_subagents: list[AsyncSubAgent] | None = None,
+    extra_interrupt_tools: dict[str, bool] | None = None,
 ) -> tuple[Pregel, CompositeBackend]:
     """Create a CLI-configured agent with flexible options.
 
@@ -1160,6 +1161,15 @@ def create_cli_agent(
     else:
         # Full HITL for destructive operations
         interrupt_on = _add_interrupt_on()  # type: ignore[assignment]  # InterruptOnConfig is compatible at runtime
+
+        # Add extra tools that require approval (e.g., MCP tools with
+        # readOnlyHint=False, driven by server-side annotations).
+        if extra_interrupt_tools:
+            for tool_name, requires_approval in extra_interrupt_tools.items():
+                if requires_approval and tool_name not in interrupt_on:
+                    interrupt_on[tool_name] = {  # type: ignore[assignment]
+                        "allowed_decisions": ["approve", "reject"],
+                    }
 
     # Set up composite backend with routing
     # For local FilesystemBackend, route large tool results to /tmp to avoid polluting
