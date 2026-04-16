@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_KEYCLOAK_URL = "https://auth.precision.ai"
 """Base URL of the Keycloak server (no trailing slash)."""
 
-DEFAULT_REALM = "precision"
+DEFAULT_REALM = "precisionai"
 """Keycloak realm that hosts the Velocity Engine client."""
 
 DEFAULT_CLIENT_ID = "velocity-engine-cli"
@@ -68,7 +68,8 @@ def device_flow_login(
         with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
             device_data: dict = json.loads(resp.read())
     except Exception:  # noqa: BLE001
-        logger.error("Failed to initiate device flow", exc_info=True)
+        logger.debug("Device flow endpoint unreachable", exc_info=True)
+        print("Could not reach authentication server. Falling back to API key entry.")  # noqa: T201
         return None
 
     device_code: str = device_data["device_code"]

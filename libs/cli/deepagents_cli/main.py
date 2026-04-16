@@ -793,15 +793,21 @@ async def run_textual_cli_async(
                 from deepagents_cli.commands.login import run_login
                 success = run_login()
                 if success:
+                    # Reload settings from environment so fresh API keys are picked up
+                    s = _get_settings()
+                    s.reload_from_environment()
+
                     # Retry model resolution after login
-                    from deepagents_cli.secure_store import inject_provider_keys_to_env
-                    inject_provider_keys_to_env()
                     try:
                         resolved_spec = model_name or _get_default_model_spec()
                     except ModelConfigError:
-                        console.print("\n[bold red]Still no LLM credentials after login.[/bold red]")
-                        console.print("Your account may not have provider keys configured.")
-                        console.print("Set one manually: [dim]export ANTHROPIC_API_KEY=sk-...[/dim]")
+                        console.print()
+                        console.print("[bold yellow]No LLM provider keys found.[/bold yellow]")
+                        console.print()
+                        console.print("Add your LLM provider keys in the web app:")
+                        console.print("  Settings > Credentials > Add ANTHROPIC_API_KEY")
+                        console.print()
+                        console.print("Then run [bold cyan]velocity-engine login[/bold cyan] again to fetch them.")
                         return AppResult(return_code=1, thread_id=None)
                 else:
                     return AppResult(return_code=1, thread_id=None)
@@ -1295,14 +1301,14 @@ def cli_main() -> None:
     try:
         args = parse_args()
 
-        # Inject stored provider keys (keychain → env vars) before any
-        # model client is created.  Best-effort — never blocks startup.
+        # Inject stored API key (keychain → env var) before MCP configs
+        # are loaded.  Best-effort — never blocks startup.
         try:
-            from deepagents_cli.secure_store import inject_provider_keys_to_env
+            from deepagents_cli.secure_store import inject_credentials_to_env
 
-            inject_provider_keys_to_env()
+            inject_credentials_to_env()
         except Exception:  # noqa: BLE001
-            logger.debug("Failed to inject provider keys from keychain", exc_info=True)
+            logger.debug("Failed to inject API key from keychain", exc_info=True)
 
         # Import console/settings AFTER arg parsing so --help (which exits
         # inside parse_args) never pays the settings bootstrap cost.
@@ -1763,7 +1769,7 @@ def cli_main() -> None:
             if thread_id and return_code == 0 and asyncio.run(thread_exists(thread_id)):
                 console.print()
                 console.print("[dim]Resume this thread with:[/dim]")
-                hint = Text("deepagents -r ", style="cyan")
+                hint = Text("velocity-engine -r ", style="cyan")
                 hint.append(str(thread_id), style="cyan")
                 console.print(hint)
 

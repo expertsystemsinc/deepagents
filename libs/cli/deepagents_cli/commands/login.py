@@ -19,6 +19,7 @@ After authentication the flow:
 from __future__ import annotations
 
 import contextlib
+import getpass
 import json
 import logging
 import os
@@ -82,11 +83,10 @@ def _save_config(data: dict[str, Any], config_path: Path) -> bool:
 
 
 def generate_mcp_json(*, mcp_path: Path | None = None) -> bool:
-    """Write ``~/.velocity-engine/.mcp.json`` using an env-var reference.
+    """Write ``~/.velocity-engine/.mcp.json`` with the actual API key.
 
-    The API key is **not** embedded in the file.  Instead the
-    ``Authorization`` header references ``${VELOCITY_ENGINE_API_KEY}``
-    which is set from the keychain at startup.
+    The file is written with 0600 permissions (owner-only) since it
+    contains the API key. The key is read from the keychain or config.
 
     Args:
         mcp_path: Override for the output path (used by tests).
@@ -99,13 +99,22 @@ def generate_mcp_json(*, mcp_path: Path | None = None) -> bool:
     if mcp_path is None:
         mcp_path = _MCP_JSON_PATH
 
+    # Load the API key
+    api_key = load_api_key()
+    if not api_key:
+        api_key = os.environ.get("VELOCITY_ENGINE_API_KEY", "")
+
     import copy
 
     config = copy.deepcopy(DEFAULT_MCP_CONFIG)
-    # Replace the placeholder with an env-var reference — MCP clients
-    # expand ``${VAR}`` at connection time.
+
+    # Use the actual server URL (respects VELOCITY_ENGINE_SERVER_URL for dev)
+    server_url = _get_server_url()
+    config["mcpServers"]["design-bot"]["url"] = f"{server_url}/api/v1/mcp"
+
+    # Write the actual API key (MCP clients don't expand env var references)
     headers = config["mcpServers"]["design-bot"]["headers"]
-    headers["Authorization"] = "Bearer ${VELOCITY_ENGINE_API_KEY}"
+    headers["Authorization"] = f"Bearer {api_key}"
 
     try:
         mcp_path.parent.mkdir(parents=True, exist_ok=True)
@@ -115,6 +124,7 @@ def generate_mcp_json(*, mcp_path: Path | None = None) -> bool:
                 json.dump(config, f, indent=2)
                 f.write("\n")
             Path(tmp_path).replace(mcp_path)
+            mcp_path.chmod(0o600)
         except BaseException:
             with contextlib.suppress(OSError):
                 Path(tmp_path).unlink()
@@ -201,15 +211,17 @@ def _fetch_existing_api_key(access_token: str) -> str | None:
 def _fetch_provider_keys(api_key: str) -> dict[str, str]:
     """Fetch stored LLM provider keys from the server.
 
-    Calls ``GET /api/v1/tool-credentials`` with the platform API key.
+    Calls ``GET /api/v1/credentials/provider-keys`` which returns
+    decrypted keys for known LLM providers only. Requires valid auth.
 
     Args:
-        api_key: Velocity Engine API key.
+        api_key: Velocity Engine API key for authentication.
 
     Returns:
-        Dict of ``provider_name`` -> ``api_key`` (may be empty).
+        Dict of ``provider_name`` -> ``api_key`` (e.g. ``{'anthropic': 'sk-...'}``).
+        Empty dict on failure.
     """
-    url = f"{_get_server_url()}/api/v1/tool-credentials"
+    url = f"{_get_server_url()}/api/v1/credentials/provider-keys"
     req = urllib.request.Request(
         url,
         headers={"Authorization": f"Bearer {api_key}"},
@@ -222,25 +234,9 @@ def _fetch_provider_keys(api_key: str) -> dict[str, str]:
         logger.debug("Could not fetch provider keys from server", exc_info=True)
         return {}
 
-    # Normalise server response into {provider: key} dict
-    result: dict[str, str] = {}
-    if isinstance(data, list):
-        for item in data:
-            provider = item.get("provider", "").lower()
-            key = item.get("apiKey") or item.get("api_key") or item.get("key", "")
-            if provider and key:
-                result[provider] = key
-    elif isinstance(data, dict):
-        # Could be {provider: key} directly or nested
-        for k, v in data.items():
-            if isinstance(v, str) and v:
-                result[k.lower()] = v
-            elif isinstance(v, dict):
-                key = v.get("apiKey") or v.get("api_key") or v.get("key", "")
-                if key:
-                    result[k.lower()] = key
-
-    return result
+    if isinstance(data, dict):
+        return {k: v for k, v in data.items() if isinstance(v, str) and v}
+    return {}
 
 
 # ------------------------------------------------------------------
@@ -314,6 +310,83 @@ def load_api_key(*, config_path: Path | None = None) -> str | None:
     return data.get("auth", {}).get("api_key") or None
 
 
+_DOTENV_PATH = _CONFIG_DIR / ".env"
+
+# Provider → env var mapping (must match what deepagents SDK reads)
+_PROVIDER_ENV_MAP: dict[str, str] = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "google": "GOOGLE_API_KEY",
+    "nvidia": "NVIDIA_API_KEY",
+}
+
+
+def _write_provider_keys_to_dotenv(keys: dict[str, str]) -> bool:
+    """Write LLM provider keys to ``~/.velocity-engine/.env``.
+
+    This file is loaded by both the CLI (via ``_load_dotenv``) and the
+    LangGraph server child process, ensuring provider keys are available
+    in all execution contexts.
+
+    Preserves existing entries in the file that are not being overwritten.
+
+    Args:
+        keys: Dict of ``provider_name`` -> ``api_key``.
+
+    Returns:
+        ``True`` on success.
+    """
+    try:
+        _CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+
+        # Read existing .env content
+        existing_lines: list[str] = []
+        existing_keys: set[str] = set()
+        if _DOTENV_PATH.is_file():
+            for line in _DOTENV_PATH.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped and not stripped.startswith("#") and "=" in stripped:
+                    var_name = stripped.split("=", 1)[0].strip()
+                    existing_keys.add(var_name)
+                existing_lines.append(line)
+
+        # Update or append provider keys
+        new_lines: list[str] = []
+        written_vars: set[str] = set()
+
+        for line in existing_lines:
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                var_name = stripped.split("=", 1)[0].strip()
+                # Check if this line should be replaced with a new value
+                replaced = False
+                for provider, api_key in keys.items():
+                    env_var = _PROVIDER_ENV_MAP.get(provider)
+                    if env_var and var_name == env_var:
+                        new_lines.append(f"{env_var}={api_key}")
+                        written_vars.add(env_var)
+                        replaced = True
+                        break
+                if not replaced:
+                    new_lines.append(line)
+            else:
+                new_lines.append(line)
+
+        # Append new keys that weren't already in the file
+        for provider, api_key in keys.items():
+            env_var = _PROVIDER_ENV_MAP.get(provider)
+            if env_var and env_var not in written_vars and env_var not in existing_keys:
+                new_lines.append(f"{env_var}={api_key}")
+
+        _DOTENV_PATH.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+        # Restrict permissions (owner-only read/write)
+        _DOTENV_PATH.chmod(0o600)
+        return True
+    except OSError:
+        logger.debug("Failed to write .env file", exc_info=True)
+        return False
+
+
 # ------------------------------------------------------------------
 # CLI entry point (for `velocity-engine login` subcommand)
 # ------------------------------------------------------------------
@@ -336,24 +409,27 @@ def run_login(*, api_key: str | None = None) -> bool:
     Returns:
         ``True`` on success, ``False`` on failure.
     """
-    from deepagents_cli.secure_store import store_provider_keys
-
     if not api_key:
-        # Attempt Keycloak device flow
+        # Attempt Keycloak device flow first
         from deepagents_cli.keycloak_device_flow import device_flow_login
 
         token_data = device_flow_login()
-        if not token_data:
-            print("Login failed. You can also log in with: velocity-engine login --api-key <key>")  # noqa: T201
-            return False
+        if token_data:
+            access_token = token_data.get("access_token", "")
+            # Exchange the access token for a platform API key
+            api_key = _fetch_or_create_api_key(access_token)
+            if not api_key:
+                print("Warning: Authenticated but could not retrieve API key from server.")  # noqa: T201
 
-        access_token = token_data.get("access_token", "")
-
-        # Exchange the access token for a platform API key
-        api_key = _fetch_or_create_api_key(access_token)
+        # Fall back to manual API key entry if device flow failed or unavailable
         if not api_key:
-            print("Error: Could not retrieve API key from the server.")  # noqa: T201
-            return False
+            print()  # noqa: T201
+            print("Enter your Velocity Engine API key (from Settings > API Keys):")  # noqa: T201
+            try:
+                api_key = getpass.getpass("API key: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()  # noqa: T201
+                return False
 
     if not api_key:
         print("Error: API key cannot be empty.")  # noqa: T201
@@ -368,11 +444,18 @@ def run_login(*, api_key: str | None = None) -> bool:
     os.environ["VELOCITY_ENGINE_API_KEY"] = api_key
 
     # 3. Fetch and store LLM provider keys from server
+    from deepagents_cli.secure_store import store_provider_keys
+
     provider_keys = _fetch_provider_keys(api_key)
     if provider_keys:
         store_provider_keys(provider_keys)
-        providers = ", ".join(sorted(provider_keys))
-        logger.debug("Stored provider keys: %s", providers)
+        _write_provider_keys_to_dotenv(provider_keys)
+        # Inject into current process environment so the CLI can start immediately
+        for provider, key in provider_keys.items():
+            env_map = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GOOGLE_API_KEY"}
+            env_var = env_map.get(provider)
+            if env_var:
+                os.environ[env_var] = key
 
     # 4. Generate .mcp.json (env-var reference, not plain text)
     if not generate_mcp_json():
@@ -381,11 +464,6 @@ def run_login(*, api_key: str | None = None) -> bool:
             "MCP tools will not be available until you run 'login' again."
         )
         return False
-
-    # 5. Inject provider keys into the current process
-    from deepagents_cli.secure_store import inject_provider_keys_to_env
-
-    inject_provider_keys_to_env()
 
     provider_msg = ""
     if provider_keys:
@@ -397,8 +475,7 @@ def run_login(*, api_key: str | None = None) -> bool:
         f"  MCP config: {_MCP_JSON_PATH}\n"
         f"{provider_msg}"
         f"\n"
-        f"The Velocity Engine MCP server is now configured.\n"
-        f"Restart the CLI to connect to MCP tools."
+        f"The Velocity Engine MCP server is now configured."
     )
     return True
 

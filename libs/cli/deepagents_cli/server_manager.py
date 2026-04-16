@@ -106,9 +106,15 @@ def _scaffold_workspace(work_dir: Path) -> None:
     # Relative paths resolve against the subprocess cwd, which
     # ServerProcess.start() sets to work_dir (server.py). Using absolute paths
     # here breaks Windows because importlib treats backslash paths as module names.
+    # Point langgraph.json at the global .env so the server subprocess
+    # can read LLM provider keys (ANTHROPIC_API_KEY, OPENAI_API_KEY, etc.)
+    global_dotenv = Path.home() / ".velocity-engine" / ".env"
+    env_file_str = str(global_dotenv) if global_dotenv.is_file() else None
+
     generate_langgraph_json(
         work_dir,
         graph_ref="./server_graph.py:graph",
+        env_file=env_file_str,
         checkpointer_path="./checkpointer.py:create_checkpointer",
     )
 

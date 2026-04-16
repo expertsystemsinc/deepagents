@@ -16,20 +16,7 @@ SERVICE_NAME = "velocity-engine"
 """Keyring service name used as the namespace for all stored secrets."""
 
 # ---------------------------------------------------------------------------
-# Provider → environment variable mapping
-# ---------------------------------------------------------------------------
-
-_PROVIDER_ENV_MAP: dict[str, str] = {
-    "anthropic": "ANTHROPIC_API_KEY",
-    "openai": "OPENAI_API_KEY",
-    "google": "GOOGLE_API_KEY",
-}
-"""Maps provider short-names to the environment variables the deepagents SDK
-expects.  Add new providers here as needed."""
-
-
-# ---------------------------------------------------------------------------
-# Low-level credential helpers
+# Credential helpers
 # ---------------------------------------------------------------------------
 
 
@@ -97,40 +84,55 @@ def delete_credential(key: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Higher-level helpers for LLM provider keys
+# Provider key helpers
 # ---------------------------------------------------------------------------
+
+_PROVIDER_ENV_MAP: dict[str, str] = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "google": "GOOGLE_API_KEY",
+}
 
 
 def store_provider_keys(keys: dict[str, str]) -> None:
-    """Store multiple LLM provider API keys.
+    """Store LLM provider API keys in the OS keychain.
 
     Args:
-        keys: Dict of ``provider_name`` → ``api_key``
-              (e.g. ``{'anthropic': 'sk-ant-...', 'openai': 'sk-...'}``).
+        keys: Dict of ``provider_name`` -> ``api_key``
+              (e.g. ``{'anthropic': 'sk-ant-...'}``).
     """
     for provider, api_key in keys.items():
         store_credential(f"{provider}-api-key", api_key)
 
 
 def get_provider_key(provider: str) -> str | None:
-    """Retrieve a single provider's API key from the keychain.
-
-    Args:
-        provider: Short provider name (e.g. ``'anthropic'``).
-    """
+    """Retrieve a provider's API key from the keychain."""
     return get_credential(f"{provider}-api-key")
 
 
-def inject_provider_keys_to_env() -> None:
-    """Load stored provider keys and set as environment variables.
+# ---------------------------------------------------------------------------
+# Session helpers
+# ---------------------------------------------------------------------------
 
-    This allows the deepagents SDK to pick them up naturally — it reads
-    ``ANTHROPIC_API_KEY``, ``OPENAI_API_KEY``, etc. from the process
-    environment.
+
+def inject_credentials_to_env() -> None:
+    """Load stored credentials from keychain into environment variables.
+
+    Injects:
+    - VELOCITY_ENGINE_API_KEY (for MCP server auth)
+    - ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY (for LLM access)
 
     Only sets variables that are not already present so explicit env-var
     overrides are honoured.
     """
+    # API key
+    if not os.environ.get("VELOCITY_ENGINE_API_KEY"):
+        api_key = get_credential("api-key")
+        if api_key:
+            os.environ["VELOCITY_ENGINE_API_KEY"] = api_key
+            logger.debug("Injected VELOCITY_ENGINE_API_KEY from keychain")
+
+    # Provider keys
     for provider, env_var in _PROVIDER_ENV_MAP.items():
         if not os.environ.get(env_var):
             key = get_provider_key(provider)
@@ -138,22 +140,12 @@ def inject_provider_keys_to_env() -> None:
                 os.environ[env_var] = key
                 logger.debug("Injected %s from keychain", env_var)
 
-    # Also inject the Velocity Engine API key itself
-    if not os.environ.get("VELOCITY_ENGINE_API_KEY"):
-        api_key = get_credential("api-key")
-        if api_key:
-            os.environ["VELOCITY_ENGINE_API_KEY"] = api_key
-            logger.debug("Injected VELOCITY_ENGINE_API_KEY from keychain")
-
 
 def delete_all_credentials() -> None:
     """Remove all Velocity Engine credentials from the OS keychain.
 
     Used by the ``logout`` command to wipe stored secrets.
     """
-    # Core API key
     delete_credential("api-key")
-
-    # Provider keys
     for provider in _PROVIDER_ENV_MAP:
         delete_credential(f"{provider}-api-key")
