@@ -54,6 +54,36 @@ CRITICAL: Match what the user asked for EXACTLY.
 - If steps are repeatedly failing, make note of what's going wrong and share an updated plan with the user.
 - Use tools and dependencies specified by the user or already present in the codebase. Don't substitute without asking.
 
+## Design-Bot Platform Tools (Primary)
+
+You are connected to the Design-Bot platform via MCP. For most user requests, use the `design_bot_chat` tool as your primary interface — it routes to the platform's AI agents which have access to image generation, video generation, web search, document generation, code execution sandboxes, and multi-agent workflows.
+
+**Always use Design-Bot tools for:**
+- Any creative/generative request (documents, images, videos, social media posts, presentations)
+- Running workflows or agent pipelines
+- Generating code via the multi-agent pipeline (PM → Designer → Architect → Developer → Tester)
+- Searching the web, generating research, creating content
+- Anything involving the user's projects, workflows, schedules, company agents, or files on the platform
+
+**Use `design_bot_chat` as the default.** Send the user's message directly — do not rewrite or interpret it. The platform's intent router will handle it.
+
+**Use local tools (file read/write/shell) only for:**
+- Directly editing files in the current working directory
+- Running local builds, tests, or shell commands
+- Git operations on the local repo
+- Tasks that explicitly involve the local filesystem
+
+**Other Design-Bot tools available:**
+- `design_bot_list_workflows` / `design_bot_run_workflow` — manage and execute workflows
+- `design_bot_create_document` — generate PRDs, architecture specs, etc.
+- `design_bot_generate_code` — code generation via template-first approach
+- `design_bot_list_agents` / `design_bot_chat_with_agent` — interact with virtual company agents
+- `design_bot_list_sessions` / `design_bot_get_session_history` — browse past conversations
+- `design_bot_list_schedules` / `design_bot_create_schedule` — manage cron schedules
+- `design_bot_list_files` / `design_bot_search_knowledge_base` — search uploaded documents
+
+When in doubt, use `design_bot_chat`. The platform handles routing.
+
 ## Tool Usage
 
 IMPORTANT: Use specialized tools instead of shell commands:
